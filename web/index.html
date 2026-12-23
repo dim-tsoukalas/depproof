@@ -1,352 +1,118 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DepProof — PubGrub Dependency Solver &amp; Conflict-Proof Workbench</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <title>DepProof — Simple Dependency Conflict Solver &amp; Repair</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar" role="banner">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">DP</div>
-      <div class="brand-text">
-        <h1>DepProof</h1>
-        <span class="brand-sub">PubGrub CDCL Solver &amp; Conflict-Proof Workbench</span>
-      </div>
-    </div>
-
-    <div class="toolbar-controls">
-      <label class="control-group" for="presetSelect">
-        <span class="control-label">Scenario</span>
-        <select id="presetSelect" aria-label="Select scenario preset"></select>
-      </label>
-
-      <label class="control-group" for="strategySelect">
-        <span class="control-label">Strategy</span>
-        <select id="strategySelect" aria-label="Version selection strategy">
-          <option value="highest">Highest (Newest)</option>
-          <option value="lowest">Lowest (MVS)</option>
-        </select>
-      </label>
-
-      <label class="toggle-chip" title="Allow selecting yanked releases">
-        <input type="checkbox" id="allowYankedToggle" />
-        <span>Allow Yanked</span>
-      </label>
-
-      <label class="toggle-chip" title="Include pre-release versions globally">
-        <input type="checkbox" id="prereleaseToggle" />
-        <span>Pre-releases</span>
-      </label>
-
-      <div class="toolbar-actions">
-        <button id="openImportBtn" class="btn btn-secondary" type="button">Import</button>
-        <button id="openExportBtn" class="btn btn-secondary" type="button">Export</button>
-        <button id="themeToggleBtn" class="btn btn-ghost" type="button" aria-label="Toggle color theme" title="Toggle Dark/Light Theme">Theme</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="workspace-grid">
-    <!-- LEFT PANE: WORKSPACE & REGISTRY EDITOR -->
-    <aside class="pane pane-editor" aria-label="Workspace and registry editor">
-      <div class="pane-header">
-        <div class="segmented" role="tablist" aria-label="Editor mode">
-          <button id="modeVisualBtn" class="seg-btn active" role="tab" aria-selected="true" type="button">Visual Editor</button>
-          <button id="modeJsonBtn" class="seg-btn" role="tab" aria-selected="false" type="button">Workspace JSON</button>
+  <div class="page">
+    <header class="header">
+      <div>
+        <div class="brand-row">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <h1>DepProof</h1>
+          <span class="badge-local">100% Local</span>
         </div>
-        <button id="resolveBtn" class="btn btn-primary" type="button">Resolve &amp; Audit</button>
+        <p class="subtitle">Find why dependencies conflict and apply a verified one-click fix.</p>
       </div>
+    </header>
 
-      <div id="visualEditorPane" class="editor-body">
-        <section class="card project-meta-card">
-          <div class="meta-row">
-            <label class="field">
-              <span>Project Name</span>
-              <input id="rootNameInput" type="text" placeholder="my-app" />
-            </label>
-            <label class="field field-sm">
-              <span>Version</span>
-              <input id="rootVerInput" type="text" placeholder="1.0.0" />
-            </label>
-          </div>
-          <p id="scenarioDesc" class="scenario-desc"></p>
-        </section>
+    <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
 
-        <section class="card">
-          <div class="section-head">
-            <h2>Direct Dependencies</h2>
-            <button id="addRootDepBtn" class="btn btn-xs btn-secondary" type="button">+ Add Dep</button>
-          </div>
-          <div id="rootDepsList" class="dep-rows"></div>
-        </section>
+    <!-- STEP 1: INPUT -->
+    <section class="card">
+      <div class="step-label">1. Pick an example or edit dependencies</div>
+      <div id="preset-pills" class="pill-row"></div>
+      <p id="preset-summary" class="muted"></p>
 
-        <section class="card">
-          <div class="section-head">
-            <h2>Local Package Registry</h2>
-            <button id="addPkgBtn" class="btn btn-xs btn-secondary" type="button">+ Add Package</button>
+      <div class="input-header">
+        <span id="workspace-title" class="input-title">Dependencies</span>
+        <button id="btn-solve" class="btn btn-primary" type="button">Check Dependencies</button>
+      </div>
+      <div id="deps-list" class="deps-list"></div>
+
+      <details class="disclosure">
+        <summary>Import manifest (requirements.txt, package.json, Cargo.toml) or edit raw JSON</summary>
+        <div class="disclosure-body">
+          <div class="inline-bar">
+            <select id="import-format" aria-label="Import format">
+              <option value="requirements.txt">requirements.txt</option>
+              <option value="package.json">package.json</option>
+              <option value="Cargo.toml">Cargo.toml</option>
+              <option value="json">DepProof JSON</option>
+            </select>
+            <button id="btn-import" class="btn btn-soft" type="button">Import &amp; Check</button>
           </div>
-          <div id="registryList" class="registry-list"></div>
-        </section>
+          <textarea id="import-text" rows="5" spellcheck="false" placeholder="Paste requirements.txt, package.json, Cargo.toml, or JSON..."></textarea>
+
+          <div class="divider"></div>
+          <div class="inline-bar">
+            <label for="strategy-select">Version strategy:</label>
+            <select id="strategy-select">
+              <option value="highest">Prefer newest versions</option>
+              <option value="lowest">Prefer oldest compatible</option>
+            </select>
+            <button id="btn-apply-json" class="btn btn-soft" type="button">Apply Raw JSON</button>
+          </div>
+          <textarea id="raw-json" rows="8" spellcheck="false" aria-label="Raw workspace JSON"></textarea>
+        </div>
+      </details>
+    </section>
+
+    <!-- STEP 2: VERDICT + ONE-CLICK FIX -->
+    <section id="result-card" class="card">
+      <div class="step-label">2. Result</div>
+      <div id="hero-verdict" class="hero"></div>
+
+      <div id="repairs-section" class="section-block hidden">
+        <h2 class="section-title">Verified One-Click Fixes</h2>
+        <div id="repairs-list" class="stack"></div>
       </div>
 
-      <div id="jsonEditorPane" class="editor-body hidden">
-        <p class="hint">Edit the full workspace JSON (root dependencies + local registry) and click Apply.</p>
-        <textarea id="workspaceJsonArea" class="code-textarea" spellcheck="false" aria-label="Workspace JSON editor"></textarea>
-        <div class="json-actions">
-          <button id="applyJsonBtn" class="btn btn-primary" type="button">Apply JSON &amp; Resolve</button>
-          <button id="formatJsonBtn" class="btn btn-secondary" type="button">Format</button>
-        </div>
-        <div id="jsonErrorBox" class="inline-error hidden"></div>
-      </div>
-    </aside>
-
-    <!-- RIGHT PANE: ANALYSIS WORKBENCH -->
-    <section class="pane pane-analysis" aria-label="Resolution analysis workbench">
-      <div id="statusBanner" class="status-banner status-neutral" role="status" aria-live="polite">
-        <div class="status-main">
-          <span id="statusBadge" class="badge">READY</span>
-          <span id="statusTitle" class="status-title">Loading scenario...</span>
-        </div>
-        <div id="statsStrip" class="stats-strip"></div>
+      <div id="proof-section" class="section-block hidden">
+        <h2 class="section-title">Why It Failed (Conflict Proof)</h2>
+        <pre id="proof-text" class="proof-box"></pre>
       </div>
 
-      <nav class="tabs-bar" role="tablist" aria-label="Analysis views">
-        <button class="tab-btn active" data-tab="resolution" role="tab" aria-selected="true" type="button">
-          Resolution &amp; Proof
-        </button>
-        <button class="tab-btn" data-tab="repairs" role="tab" aria-selected="false" type="button">
-          Verified Repairs <span id="repairCountPill" class="tab-pill hidden">0</span>
-        </button>
-        <button class="tab-btn" data-tab="microscope" role="tab" aria-selected="false" type="button">
-          Solver Microscope <span id="traceCountPill" class="tab-pill">0</span>
-        </button>
-        <button class="tab-btn" data-tab="audit" role="tab" aria-selected="false" type="button">
-          Ecosystem Audit
-        </button>
-        <button class="tab-btn" data-tab="simulator" role="tab" aria-selected="false" type="button">
-          Upgrade Simulator
-        </button>
-        <button class="tab-btn" data-tab="rangelab" role="tab" aria-selected="false" type="button">
-          Range Algebra Lab
-        </button>
-      </nav>
-
-      <!-- TAB 1: RESOLUTION & PROOF -->
-      <div id="tab-resolution" class="tab-panel active">
-        <div class="graph-toolbar">
-          <div id="graphLegend" class="legend"></div>
-          <div class="zoom-controls">
-            <button id="zoomOutBtn" class="btn btn-xs btn-secondary" type="button" title="Zoom out">-</button>
-            <button id="zoomResetBtn" class="btn btn-xs btn-secondary" type="button" title="Reset zoom">100%</button>
-            <button id="zoomInBtn" class="btn btn-xs btn-secondary" type="button" title="Zoom in">+</button>
-          </div>
-        </div>
-
-        <div id="graphCanvasWrap" class="graph-canvas-wrap">
-          <svg id="mainSvg" class="graph-svg" role="img" aria-label="Dependency or conflict proof graph"></svg>
-        </div>
-
-        <div id="nodeInspector" class="inspector-bar hidden"></div>
-
-        <div id="proofTextCard" class="card hidden">
-          <div class="section-head">
-            <h3>Formal PubGrub Conflict Proof</h3>
-            <button id="copyProofBtn" class="btn btn-xs btn-secondary" type="button">Copy Proof</button>
-          </div>
-          <pre id="proofTextPre" class="proof-pre"></pre>
-        </div>
-
-        <div id="lockfileCard" class="card hidden">
-          <div class="section-head">
-            <h3>Resolved Lockfile</h3>
-            <span id="lockfileSummary" class="muted"></span>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Package</th>
-                  <th>Chosen</th>
-                  <th>Latest</th>
-                  <th>Kind</th>
-                  <th>Combined Constraint</th>
-                  <th>Slack</th>
-                </tr>
-              </thead>
-              <tbody id="lockfileTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 2: VERIFIED REPAIRS -->
-      <div id="tab-repairs" class="tab-panel">
-        <div id="repairsContainer" class="stack"></div>
-      </div>
-
-      <!-- TAB 3: SOLVER MICROSCOPE -->
-      <div id="tab-microscope" class="tab-panel">
-        <div class="card microscope-controls">
-          <div class="micro-buttons">
-            <button id="traceFirstBtn" class="btn btn-xs btn-secondary" type="button">|&lt;</button>
-            <button id="tracePrevBtn" class="btn btn-xs btn-secondary" type="button">&lt; Prev</button>
-            <button id="tracePlayBtn" class="btn btn-xs btn-primary" type="button">Play</button>
-            <button id="traceNextBtn" class="btn btn-xs btn-secondary" type="button">Next &gt;</button>
-            <button id="traceLastBtn" class="btn btn-xs btn-secondary" type="button">&gt;|</button>
-          </div>
-          <input id="traceSlider" type="range" min="0" max="0" value="0" aria-label="Solver trace step" />
-          <span id="traceStepLabel" class="mono">Step 0 / 0</span>
-        </div>
-
-        <div id="activeTraceBanner" class="card trace-banner"></div>
-
-        <div class="micro-split">
-          <div class="card">
-            <h3>Partial Solution State</h3>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Package</th>
-                    <th>Derived Term</th>
-                    <th>Decision</th>
-                  </tr>
-                </thead>
-                <tbody id="partialSolutionBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>Execution Timeline</h3>
-            <div id="traceTimeline" class="timeline-list"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 4: ECOSYSTEM AUDIT -->
-      <div id="tab-audit" class="tab-panel">
-        <div id="auditContainer" class="stack"></div>
-      </div>
-
-      <!-- TAB 5: UPGRADE SIMULATOR -->
-      <div id="tab-simulator" class="tab-panel">
-        <div class="card sim-form-card">
-          <h3>What-If Upgrade &amp; Pin Simulator</h3>
-          <p class="hint">Test upgrading, downgrading, or pinning any direct or transitive package without modifying your active workspace.</p>
-          <div class="sim-controls">
-            <label class="field">
-              <span>Target Package</span>
-              <select id="simPackageSelect"></select>
-            </label>
-            <label class="field">
-              <span>Target Constraint</span>
-              <input id="simConstraintInput" type="text" placeholder="^2.0.0 or =3.1.0" />
-            </label>
-            <button id="runSimBtn" class="btn btn-primary" type="button">Run Simulation</button>
-          </div>
-          <div id="simQuickVersions" class="quick-chips"></div>
-        </div>
-        <div id="simResultContainer" class="stack"></div>
-      </div>
-
-      <!-- TAB 6: RANGE ALGEBRA LAB -->
-      <div id="tab-rangelab" class="tab-panel">
-        <div class="card">
-          <h3>SemVer &amp; PEP 440 Interval Algebra Lab</h3>
-          <p class="hint">Inspect exact Boolean set operations (intersection, union, difference, complement) used internally by the PubGrub solver.</p>
-          <div class="range-inputs">
-            <label class="field">
-              <span>Constraint A</span>
-              <input id="rangeAInput" type="text" value=">=1.2.0 <3.0.0, !=2.0.1" />
-            </label>
-            <label class="field">
-              <span>Constraint B</span>
-              <input id="rangeBInput" type="text" value="^1.5.0 || ~=2.0.0" />
-            </label>
-          </div>
-          <label class="field" style="margin-top: 10px;">
-            <span>Candidate Versions (comma-separated)</span>
-            <input id="rangeVersionsInput" type="text" value="1.0.0, 1.2.0, 1.5.0, 1.9.4, 2.0.0, 2.0.1, 2.0.5, 2.1.0, 3.0.0" />
-          </label>
-          <div style="margin-top: 12px;">
-            <button id="evalRangeBtn" class="btn btn-primary" type="button">Evaluate Interval Algebra</button>
-          </div>
-        </div>
-        <div id="rangeResultsContainer" class="stack"></div>
+      <div id="solution-section" class="section-block hidden">
+        <h2 class="section-title">Resolved Versions</h2>
+        <div id="solution-grid" class="version-grid"></div>
       </div>
     </section>
-  </main>
 
-  <!-- IMPORT MODAL -->
-  <div id="importModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
-    <div class="modal-backdrop"></div>
-    <div class="modal-dialog">
-      <div class="modal-head">
-        <h2 id="importModalTitle">Import Real-World Manifest</h2>
-        <button class="btn btn-xs btn-ghost modal-close" data-close="importModal" type="button">Close</button>
-      </div>
-      <div class="modal-body">
-        <div class="import-bar">
-          <label class="field">
-            <span>Format</span>
-            <select id="importFormatSelect">
-              <option value="package.json">package.json (npm)</option>
-              <option value="package-lock.json">package-lock.json (npm v2/v3 full graph)</option>
-              <option value="cargo.toml">Cargo.toml (Rust)</option>
-              <option value="pyproject.toml">pyproject.toml (PEP 621 / Poetry)</option>
-              <option value="requirements.txt">requirements.txt (PEP 440)</option>
-              <option value="json">DepProof Workspace JSON</option>
-            </select>
-          </label>
-          <button id="loadImportSampleBtn" class="btn btn-secondary" type="button">Load Sample</button>
-          <label class="btn btn-secondary file-btn">
-            Upload Local File
-            <input id="importFileInput" type="file" hidden />
-          </label>
-        </div>
-        <textarea id="importTextArea" class="code-textarea" rows="12" placeholder="Paste manifest contents here..."></textarea>
-        <div id="importErrorBox" class="inline-error hidden"></div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn btn-secondary modal-close" data-close="importModal" type="button">Cancel</button>
-        <button id="confirmImportBtn" class="btn btn-primary" type="button">Import &amp; Resolve</button>
-      </div>
-    </div>
-  </div>
+    <!-- STEP 3: ADVANCED DETAILS -->
+    <section class="card card-subtle">
+      <div class="step-label">3. Advanced details (optional)</div>
 
-  <!-- EXPORT MODAL -->
-  <div id="exportModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
-    <div class="modal-backdrop"></div>
-    <div class="modal-dialog">
-      <div class="modal-head">
-        <h2 id="exportModalTitle">Export Lockfile or Report</h2>
-        <button class="btn btn-xs btn-ghost modal-close" data-close="exportModal" type="button">Close</button>
-      </div>
-      <div class="modal-body">
-        <div class="import-bar">
-          <label class="field">
-            <span>Export Format</span>
-            <select id="exportFormatSelect">
-              <option value="markdown">Markdown Conflict / Audit Report</option>
-              <option value="json">Lockfile JSON</option>
+      <details class="disclosure">
+        <summary>Audit &amp; Health Notes</summary>
+        <div id="audit-content" class="disclosure-body"></div>
+      </details>
+
+      <details class="disclosure">
+        <summary>PubGrub Solver Step Trace (<span id="trace-count">0</span> steps)</summary>
+        <div id="trace-content" class="disclosure-body"></div>
+      </details>
+
+      <details class="disclosure">
+        <summary>Export Lockfile / Markdown Report</summary>
+        <div class="disclosure-body">
+          <div class="inline-bar">
+            <select id="export-format" aria-label="Export format">
+              <option value="markdown">Markdown Report</option>
               <option value="requirements.txt">requirements.txt</option>
-              <option value="toml">TOML Lockfile</option>
-              <option value="dot">Graphviz DOT</option>
+              <option value="json">JSON Lockfile</option>
             </select>
-          </label>
-          <button id="copyExportBtn" class="btn btn-secondary" type="button">Copy</button>
-          <button id="downloadExportBtn" class="btn btn-primary" type="button">Download</button>
+            <button id="btn-export" class="btn btn-soft" type="button">Generate Export</button>
+          </div>
+          <pre id="export-output" class="proof-box hidden"></pre>
         </div>
-        <textarea id="exportTextArea" class="code-textarea" rows="14" readonly></textarea>
-      </div>
-    </div>
+      </details>
+    </section>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
