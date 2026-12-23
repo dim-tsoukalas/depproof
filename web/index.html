@@ -15,26 +15,35 @@
           <h1>DepProof</h1>
           <span class="badge-local">100% Local</span>
         </div>
-        <p class="subtitle">Find why dependencies conflict and apply a verified one-click fix.</p>
+        <p class="subtitle">Find why dependencies conflict, see the graph, and apply a verified one-click fix.</p>
       </div>
+      <button id="btn-theme" class="btn btn-soft btn-sm" type="button" aria-label="Toggle dark mode">Dark mode</button>
     </header>
 
     <div id="error-banner" class="alert alert-error hidden" role="alert"></div>
 
     <!-- STEP 1: INPUT -->
     <section class="card">
-      <div class="step-label">1. Pick an example or edit dependencies</div>
+      <div class="step-label">1. Pick an example or drop your manifest</div>
       <div id="preset-pills" class="pill-row"></div>
       <p id="preset-summary" class="muted"></p>
 
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop manifest file here or click to browse">
+        <input id="manifest-file" type="file" accept=".txt,.json,.toml" class="hidden" />
+        <span>Drop a <strong>requirements.txt</strong>, <strong>package.json</strong>, or <strong>Cargo.toml</strong> here — or click to browse</span>
+      </div>
+
       <div class="input-header">
         <span id="workspace-title" class="input-title">Dependencies</span>
-        <button id="btn-solve" class="btn btn-primary" type="button">Check Dependencies</button>
+        <div class="inline-actions">
+          <button id="btn-undo" class="btn btn-soft hidden" type="button">Undo Fix</button>
+          <button id="btn-solve" class="btn btn-primary" type="button">Check Dependencies</button>
+        </div>
       </div>
       <div id="deps-list" class="deps-list"></div>
 
       <details class="disclosure">
-        <summary>Import manifest (requirements.txt, package.json, Cargo.toml) or edit raw JSON</summary>
+        <summary>Paste manifest text, change strategy, or edit raw JSON</summary>
         <div class="disclosure-body">
           <div class="inline-bar">
             <select id="import-format" aria-label="Import format">
@@ -61,7 +70,7 @@
       </details>
     </section>
 
-    <!-- STEP 2: VERDICT + ONE-CLICK FIX -->
+    <!-- STEP 2: VERDICT + DIAGRAM + ONE-CLICK FIX -->
     <section id="result-card" class="card">
       <div class="step-label">2. Result</div>
       <div id="hero-verdict" class="hero"></div>
@@ -71,8 +80,16 @@
         <div id="repairs-list" class="stack"></div>
       </div>
 
+      <div id="diagram-section" class="section-block hidden">
+        <h2 id="diagram-title" class="section-title">Dependency Graph</h2>
+        <div id="diagram-wrap" class="diagram-wrap"></div>
+      </div>
+
       <div id="proof-section" class="section-block hidden">
-        <h2 class="section-title">Why It Failed (Conflict Proof)</h2>
+        <div class="section-head">
+          <h2 class="section-title" style="margin:0;">Why It Failed (Step-by-Step Proof)</h2>
+          <button id="btn-copy-proof" class="btn btn-soft btn-sm" type="button">Copy Proof</button>
+        </div>
         <pre id="proof-text" class="proof-box"></pre>
       </div>
 
@@ -106,6 +123,7 @@
               <option value="json">JSON Lockfile</option>
             </select>
             <button id="btn-export" class="btn btn-soft" type="button">Generate Export</button>
+            <button id="btn-copy-export" class="btn btn-soft hidden" type="button">Copy</button>
           </div>
           <pre id="export-output" class="proof-box hidden"></pre>
         </div>

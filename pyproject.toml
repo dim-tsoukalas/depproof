@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depproof"
+version = "1.0.0"
+description = "Local PubGrub CDCL dependency version solver, conflict-proof visualizer, and verified minimal-repair workbench"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+depproof = "depproof.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["depproof*"]
